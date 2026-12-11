@@ -1,0 +1,2041 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+<title>Buckshot Roulette</title>
+<script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js"></script>
+<script src="https://unpkg.com/@zxing/library@0.21.3/umd/index.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/qrcodejs@1.0.0/qrcode.min.js"></script>
+<style>
+  :root {
+    --bg:      #080808;
+    --panel:   #101010;
+    --border:  #222222;
+    --text:    #cccccc;
+    --dim:     #444444;
+    --accent:  #1e1e1e;
+    --hi:      #ffffff;
+    --gold:    #aaaaaa;
+    --aim-bg:  #151515;
+    --cur-bg:  #121212;
+    --dead-bg: #0b0b0b;
+    --dead-fg: #282828;
+    --btn:     #161616;
+    --btn-hi:  #262626;
+  }
+  * {
+    box-sizing: border-box;
+    font-family: "Yu Gothic UI", "Meiryo", sans-serif;
+    user-select: none;
+  }
+  html, body {
+    margin: 0;
+    padding: 0;
+    width: 100%;
+    height: 100%;
+    background: var(--bg);
+    color: var(--text);
+    overflow: hidden;
+  }
+  button {
+    background: var(--btn);
+    color: var(--text);
+    border: 1px solid var(--border);
+    padding: 6px 12px;
+    font-size: 1rem;
+    cursor: pointer;
+    border-radius: 4px;
+  }
+  button:hover { background: var(--btn-hi); }
+  button.primary {
+    background: var(--hi);
+    color: var(--bg);
+    border-color: var(--hi);
+    font-weight: bold;
+  }
+  button.primary:hover {
+    background: #e5e5e5;
+    border-color: #e5e5e5;
+  }
+  input[type="text"] {
+    background: var(--btn);
+    color: var(--text);
+    border: 1px solid var(--border);
+    padding: 7px 10px;
+    font-size: 1rem;
+    outline: none;
+    border-radius: 4px;
+  }
+  input[type="text"]:focus {
+    border-color: var(--hi);
+  }
+
+  /* ══ タイトル画面 ══ */
+  .title-screen {
+    width: 100vw;
+    height: 100vh;
+    position: relative;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    overflow-y: auto;
+  }
+  .title-box {
+    width: 100%;
+    max-width: 480px;
+    padding: 16px;
+    text-align: left;
+  }
+  .title-main {
+    text-align: center;
+    font-size: clamp(28px, 4.8vh, 48px);
+    font-weight: bold;
+    color: var(--hi);
+    margin-bottom: 4px;
+    letter-spacing: 0.5px;
+  }
+  .title-sub {
+    text-align: center;
+    font-size: clamp(14px, 2.05vh, 20px);
+    color: var(--dim);
+    margin-bottom: 22px;
+  }
+  .sec-title {
+    font-size: clamp(14px, 2.05vh, 20px);
+    font-weight: bold;
+    color: var(--hi);
+    margin-bottom: 6px;
+  }
+  .disclaimer {
+    font-size: clamp(12px, 1.58vh, 15px);
+    color: var(--dim);
+    line-height: 1.45;
+    margin-bottom: 22px;
+  }
+  .field-label {
+    font-size: clamp(14px, 2.05vh, 20px);
+    font-weight: bold;
+    color: var(--text);
+    margin-bottom: 8px;
+  }
+  .player-input-row {
+    display: flex;
+    align-items: center;
+    margin-bottom: 6px;
+  }
+  .player-input-row span {
+    width: 44px;
+    font-size: clamp(14px, 2.05vh, 20px);
+  }
+  .player-input-row input {
+    width: 240px;
+    font-size: clamp(14px, 2.05vh, 20px);
+  }
+  .opt-row {
+    display: flex;
+    align-items: center;
+    margin-top: 12px;
+    gap: 4px;
+    flex-wrap: wrap;
+  }
+  .opt-lbl {
+    color: var(--dim);
+    font-size: clamp(14px, 2.05vh, 20px);
+    margin-right: 4px;
+  }
+  .opt-btn {
+    padding: 5px 14px;
+    font-size: clamp(13px, 1.85vh, 18px);
+    border-radius: 4px;
+  }
+  .opt-btn.active {
+    background: var(--hi);
+    color: var(--bg);
+    border-color: var(--hi);
+    font-weight: bold;
+  }
+  .chk-row {
+    margin-top: 12px;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    font-size: clamp(13px, 1.85vh, 18px);
+    cursor: pointer;
+  }
+  .chk-row input[type="checkbox"] {
+    accent-color: var(--hi);
+    width: 15px;
+    height: 15px;
+  }
+  .err-msg {
+    color: var(--hi);
+    font-size: clamp(12px, 1.65vh, 16px);
+    min-height: 1.4em;
+    margin-top: 14px;
+    text-align: center;
+  }
+  .start-wrap {
+    text-align: center;
+    margin-top: 6px;
+  }
+
+  /* タイトル画面右下のスマホ参加用QRボックス */
+  .qr-corner-card {
+    position: fixed;
+    right: 22px;
+    bottom: 22px;
+    background: var(--panel);
+    border: 1px solid var(--border);
+    padding: 12px;
+    text-align: center;
+    z-index: 20;
+    width: 184px;
+    border-radius: 6px;
+  }
+  .qr-corner-title {
+    font-size: 0.85rem;
+    font-weight: bold;
+    color: var(--hi);
+    margin-bottom: 8px;
+  }
+  .qr-box-inner {
+    background: #ffffff;
+    padding: 8px;
+    display: inline-block;
+    line-height: 0;
+    border-radius: 4px;
+  }
+  .qr-room-id {
+    font-size: 0.85rem;
+    color: var(--text);
+    margin-top: 6px;
+    font-weight: bold;
+  }
+  .qr-status {
+    font-size: 0.75rem;
+    color: var(--dim);
+    margin-top: 2px;
+  }
+  .qr-copy-btn {
+    margin-top: 6px;
+    width: 100%;
+    padding: 4px 6px;
+    font-size: 0.75rem;
+  }
+  @media (max-width: 820px) {
+    .qr-corner-card {
+      position: static;
+      margin: 18px auto 0 auto;
+    }
+    .title-screen {
+      flex-direction: column;
+      justify-content: flex-start;
+      padding-top: 24px;
+    }
+  }
+
+  /* ══ PCホスト盤面 ══ */
+  .board-wrap {
+    display: flex;
+    width: 100vw;
+    height: 100vh;
+    position: relative;
+  }
+  .board-left {
+    width: 58%;
+    height: 100%;
+    display: flex;
+    flex-direction: column;
+    padding: 8px;
+    gap: 8px;
+  }
+  .p-slot {
+    flex: 1;
+    border: 1px solid var(--border);
+    background: var(--panel);
+    padding: 1.5vh 2vw;
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    border-radius: 8px;
+    transition: all 0.2s ease;
+  }
+  .p-slot.cur {
+    background: var(--cur-bg);
+    border: 2px solid var(--hi);
+    box-shadow: 0 0 10px rgba(255,255,255,0.15);
+  }
+  .p-slot.aimed {
+    background: var(--aim-bg);
+    border: 2px dashed var(--hi);
+    box-shadow: 0 0 12px rgba(255,255,255,0.2);
+  }
+  .p-slot.dead {
+    background: var(--dead-bg);
+    border: 1px solid #1a1a1a;
+  }
+  .p-slot-name {
+    font-size: clamp(16px, 3.2vh, 32px);
+    font-weight: bold;
+    color: var(--text);
+  }
+  .p-slot.cur .p-slot-name { color: var(--hi); }
+  .p-slot.aimed .p-slot-name { color: var(--hi); }
+  .p-slot.dead .p-slot-name { color: var(--dead-fg); }
+
+  .p-slot-bolts {
+    display: flex;
+    justify-content: flex-start;
+    align-items: center;
+    flex: 1;
+    gap: clamp(6px, 1.5vw, 24px);
+  }
+  .bolt-svg {
+    width: clamp(32px, 7.5vh, 76px);
+    height: clamp(32px, 7.5vh, 76px);
+    display: block;
+  }
+  .bolt-svg.on {
+    fill: #ffffff;
+    filter: drop-shadow(0 0 5px rgba(255,255,255,0.65));
+  }
+  .bolt-svg.off {
+    fill: #141414;
+    stroke: #2e2e2e;
+    stroke-width: 1.5;
+  }
+  .p-slot.dead .bolt-svg {
+    fill: #262626;
+    stroke: none;
+    filter: none;
+  }
+
+  .board-right {
+    width: 42%;
+    height: 100%;
+    padding: 12px 14px;
+    display: flex;
+    flex-direction: column;
+    background: var(--bg);
+  }
+  .br-top {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    font-size: clamp(15px, 2.2vh, 24px);
+    font-weight: bold;
+  }
+  .br-round { color: var(--hi); }
+  .br-turn { color: var(--hi); }
+  .br-counts {
+    font-size: clamp(12px, 1.65vh, 17px);
+    color: var(--dim);
+    min-height: 1.3em;
+  }
+  .br-flags {
+    font-size: clamp(12px, 1.65vh, 17px);
+    font-weight: bold;
+    color: var(--hi);
+    min-height: 1.3em;
+    margin-top: 4px;
+  }
+  .br-hint {
+    font-size: clamp(12px, 1.65vh, 17px);
+    color: var(--dim);
+    min-height: 1.4em;
+    margin-top: 4px;
+  }
+  .log-panel {
+    flex: 1;
+    margin: 10px 0;
+    background: var(--panel);
+    border: 1px solid var(--border);
+    display: flex;
+    flex-direction: column;
+    min-height: 0;
+    border-radius: 6px;
+  }
+  .log-header {
+    padding: 6px 10px 0 10px;
+    font-size: clamp(12px, 1.65vh, 17px);
+    color: var(--dim);
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+  }
+  .log-body {
+    flex: 1;
+    overflow-y: auto;
+    padding: 4px 10px 8px 10px;
+    font-size: clamp(12px, 1.65vh, 17px);
+    color: var(--text);
+    line-height: 1.48;
+  }
+  .key-guide {
+    font-size: clamp(10px, 1.33vh, 13px);
+    color: var(--dim);
+    line-height: 1.38;
+    white-space: pre-line;
+  }
+
+  /* ゲーム中のQRポップアップ */
+  .qr-modal-backdrop {
+    position: fixed;
+    inset: 0;
+    background: rgba(0, 0, 0, 0.78);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    z-index: 60;
+  }
+  .qr-modal {
+    background: var(--panel);
+    border: 1px solid var(--border);
+    padding: 20px 24px;
+    text-align: center;
+    border-radius: 8px;
+  }
+
+  /* ══ 1画面モード用オーバーレイ ══ */
+  .center-overlay {
+    position: absolute;
+    left: 50%;
+    top: 50%;
+    transform: translate(-50%, -50%);
+    width: 40%;
+    height: 20%;
+    background: var(--bg);
+    border: 2px solid var(--hi);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: clamp(22px, 7vh, 68px);
+    font-weight: bold;
+    color: var(--hi);
+    z-index: 40;
+    border-radius: 8px;
+  }
+
+  /* ══ 装填バナー ══ */
+  .reload-banner {
+    position: absolute;
+    left: 29%;
+    top: 50%;
+    transform: translate(-50%, -50%);
+    width: 50%;
+    background: var(--bg);
+    border: 2px solid var(--hi);
+    padding: 16px 10px;
+    text-align: center;
+    z-index: 30;
+    border-radius: 8px;
+  }
+  .reload-banner .rb-sub {
+    font-size: clamp(14px, 3.5vh, 32px);
+    font-weight: bold;
+    color: var(--dim);
+    margin-bottom: 4px;
+  }
+  .reload-banner .rb-main {
+    font-size: clamp(20px, 5.8vh, 52px);
+    font-weight: bold;
+    color: var(--hi);
+  }
+  .reload-banner .rb-hint {
+    font-size: clamp(12px, 1.65vh, 16px);
+    color: var(--dim);
+    margin-top: 4px;
+  }
+
+  /* ══ RESULT 画面 ══ */
+  .result-screen {
+    width: 100%;
+    height: 100%;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+  .result-box {
+    text-align: center;
+    min-width: 300px;
+  }
+  .result-title {
+    font-size: clamp(26px, 4.8vh, 46px);
+    font-weight: bold;
+    color: var(--hi);
+    margin-bottom: 18px;
+  }
+  .result-row {
+    text-align: left;
+    font-size: clamp(16px, 2.4vh, 24px);
+    font-weight: bold;
+    color: var(--text);
+    margin: 4px 0;
+  }
+  .result-divider {
+    height: 1px;
+    background: var(--border);
+    margin: 18px 0 10px 0;
+  }
+  .result-champ {
+    font-size: clamp(18px, 2.6vh, 26px);
+    font-weight: bold;
+    color: var(--hi);
+    margin-bottom: 18px;
+  }
+
+  /* ══ スマホ専用レスポンシブ（縦・横対応、巨大純白残機UI） ══ */
+  .mobile-wrap {
+    width: 100vw;
+    height: 100dvh;
+    background: var(--bg);
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+    padding: 10px 14px;
+  }
+  .pv-left-col {
+    display: flex;
+    flex-direction: column;
+  }
+  .pv-right-col {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    min-height: 0;
+    overflow-y: auto;
+  }
+  .pv-top-bar {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    height: 38px;
+    border-bottom: 1px solid var(--border);
+    padding-bottom: 6px;
+    margin-bottom: 8px;
+  }
+  .pv-player-id {
+    font-size: 1.15rem;
+    font-weight: bold;
+    color: var(--hi);
+  }
+  .pv-turn-banner {
+    text-align: center;
+    font-size: 1.05rem;
+    font-weight: bold;
+    padding: 4px 0;
+    color: var(--hi);
+  }
+  .pv-turn-banner.inactive {
+    color: var(--dim);
+  }
+
+  /* 巨大残機セクション */
+  .pv-lives-giant-container {
+    text-align: center;
+    background: var(--panel);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 12px 8px;
+    margin-bottom: 8px;
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    align-items: center;
+  }
+  .pv-lives-label {
+    font-size: 0.85rem;
+    font-weight: bold;
+    letter-spacing: 2px;
+    color: var(--hi);
+    margin-bottom: 6px;
+  }
+  .pv-giant-bolts {
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    gap: 8px;
+    flex-wrap: wrap;
+  }
+  .pv-giant-bolt-svg {
+    width: clamp(44px, 10vh, 68px);
+    height: clamp(44px, 10vh, 68px);
+    display: block;
+  }
+  .pv-giant-bolt-svg.on {
+    fill: #ffffff;
+    filter: drop-shadow(0 0 6px rgba(255,255,255,0.75));
+  }
+  .pv-giant-bolt-svg.off {
+    fill: #141414;
+    stroke: #2e2e2e;
+    stroke-width: 1.5;
+  }
+  .pv-giant-bolt-svg.dead {
+    fill: #262626;
+    stroke: none;
+    filter: none;
+  }
+
+  /* 他プレイヤーのライフサマリー */
+  .pv-others-summary {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    background: #0d0d0d;
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    padding: 6px 8px;
+  }
+  .pv-other-chip {
+    font-size: 0.82rem;
+    padding: 3px 7px;
+    background: var(--panel);
+    border: 1px solid var(--border);
+    border-radius: 4px;
+    color: var(--text);
+  }
+  .pv-other-chip.cur {
+    border-color: var(--hi);
+    color: var(--hi);
+    font-weight: bold;
+  }
+  .pv-other-chip.dead {
+    color: var(--dim);
+    border-color: #141414;
+  }
+
+  /* 秘密情報フレーム */
+  .secret-frame {
+    border: 1px solid var(--hi);
+    background: #0d0d0d;
+    padding: 10px 12px;
+    border-radius: 6px;
+    position: relative;
+    min-height: 68px;
+  }
+  .secret-legend {
+    position: absolute;
+    top: -9px;
+    left: 10px;
+    background: var(--bg);
+    padding: 0 6px;
+    font-size: 0.75rem;
+    font-weight: bold;
+    color: var(--hi);
+  }
+  .secret-content {
+    font-size: 1.05rem;
+    font-weight: bold;
+    margin-top: 4px;
+    color: var(--hi);
+  }
+
+  /* カメラ／バーコード読取 */
+  .scan-bar {
+    border: 1px solid var(--border);
+    background: var(--panel);
+    border-radius: 6px;
+    padding: 8px 10px;
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+  }
+  .cam-wrap {
+    position: relative;
+    width: 100%;
+    max-height: 150px;
+    border-radius: 4px;
+    overflow: hidden;
+    border: 1px solid var(--border);
+    background: #000;
+  }
+  video#camVideo {
+    width: 100%;
+    height: 100%;
+    max-height: 150px;
+    object-fit: cover;
+    display: block;
+  }
+  .scan-guide {
+    position: absolute;
+    left: 10%;
+    right: 10%;
+    top: 30%;
+    height: 40%;
+    border: 2px solid var(--hi);
+    pointer-events: none;
+    box-shadow: 0 0 0 9999px rgba(0, 0, 0, 0.4);
+  }
+
+  /* 下部お知らせ・操作ガイド */
+  .pv-notice {
+    font-size: 0.88rem;
+    font-weight: bold;
+    color: var(--hi);
+    min-height: 1.3em;
+    background: rgba(255,255,255,0.06);
+    padding: 5px 8px;
+    border-radius: 4px;
+    text-align: center;
+  }
+  .pv-guide {
+    font-size: 0.68rem;
+    color: var(--dim);
+    line-height: 1.35;
+    white-space: pre-line;
+    padding-top: 2px;
+  }
+
+  /* ══ スマホ横画面（landscape）特化レイアウト ══ */
+  @media (orientation: landscape) and (max-height: 540px) {
+    .mobile-wrap {
+      flex-direction: row;
+      gap: 10px;
+      padding: 6px 12px;
+    }
+    .pv-left-col {
+      width: 45%;
+      height: 100%;
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+    .pv-right-col {
+      width: 55%;
+      height: 100%;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      overflow-y: auto;
+    }
+    .pv-top-bar {
+      margin-bottom: 2px;
+      height: 32px;
+    }
+    .pv-lives-giant-container {
+      flex: 1;
+      margin-bottom: 0;
+      padding: 6px;
+    }
+    .pv-giant-bolt-svg {
+      width: clamp(36px, 13vh, 60px);
+      height: clamp(36px, 13vh, 60px);
+    }
+    .pv-lives-label {
+      font-size: 0.78rem;
+      margin-bottom: 4px;
+    }
+    .secret-frame {
+      padding: 6px 10px;
+      min-height: 48px;
+    }
+    .secret-content {
+      font-size: 0.95rem;
+      margin-top: 2px;
+    }
+    .scan-bar {
+      padding: 6px 8px;
+    }
+    .cam-wrap {
+      max-height: 90px;
+    }
+    video#camVideo {
+      max-height: 90px;
+    }
+    .pv-guide {
+      font-size: 0.62rem;
+    }
+  }
+</style>
+</head>
+<body>
+<div id="app"></div>
+
+<script>
+const SHELL = { 1: "実包", 0: "空包" };
+const TOTAL_ROUNDS = 3;
+const ITEM_LABEL = {
+  gun: "銃", saw: "ノコギリ", magnifier: "虫眼鏡", cigarette: "タバコ",
+  handcuffs: "手錠", beer: "ビール", medicine: "期限切れの薬",
+  adrenaline: "アドレナリン", inverter: "インバータ", phone: "使い捨て携帯"
+};
+const TARGET_ITEMS = ["handcuffs", "adrenaline"];
+
+// 絵文字ではなく純白が確実に描画されるSVGイナズマアイコン
+function boltSvg(cls) {
+  return `<svg class="${cls}" viewBox="0 0 24 24" aria-hidden="true"><path d="M13 2L4 14h6l-1 8 11-12h-6l1-8z"/></svg>`;
+}
+
+const KEY_GUIDE =
+  "J 銃  Q ノコギリ  W 虫眼鏡  E タバコ  R 手錠\n" +
+  "A ビール  S 薬  D アドレナリン  F インバータ  Z 携帯\n" +
+  "Space 自分 / 1〜4 相手 → K 引き金 → T 排莢\n" +
+  "T 確定  X 取り消し  N 残り弾数  F11 全画面  Esc×2 タイトル";
+
+// ── サウンド ──
+const SOUNDS = {
+  live:  new Audio("./assets/zippou.wav"),
+  blank: new Audio("./assets/kuuhou.wav"),
+  eject: new Audio("./assets/haikyou.wav"),
+  aim:   new Audio("./assets/nerau.wav")
+};
+const bgmAudio = new Audio("./assets/SocketCalibration.wav");
+bgmAudio.loop = true;
+
+function playSE(key) {
+  const s = SOUNDS[key];
+  if (s) {
+    s.currentTime = 0;
+    s.play().catch(() => {});
+  }
+}
+
+function shuffle(arr) {
+  const a = arr.slice();
+  for (let i = a.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [a[i], a[j]] = [a[j], a[i]];
+  }
+  return a;
+}
+
+class ShellDeck {
+  constructor(nLive, nBlank) {
+    this.nLive = nLive;
+    this.nBlank = nBlank;
+    this._deck = shuffle([...Array(nLive).fill(1), ...Array(nBlank).fill(0)]);
+    this.consumed = 0;
+  }
+  peek() { return this._deck.length ? this._deck[0] : null; }
+  peekAt(n) { return (n >= 1 && n <= this._deck.length) ? this._deck[n - 1] : null; }
+  consume() {
+    if (!this._deck.length) return null;
+    this.consumed += 1;
+    return this._deck.shift();
+  }
+  invertTop() {
+    if (this._deck.length) this._deck[0] = 1 - this._deck[0];
+  }
+  get remaining() { return this._deck.length; }
+  get liveCount() { return this._deck.reduce((s, x) => s + x, 0); }
+  get blankCount() { return this.remaining - this.liveCount; }
+}
+
+class LifeManager {
+  constructor(players, maxLife = 5) {
+    this.maxLife = maxLife;
+    this._lives = Object.fromEntries(players.map(p => [p, maxLife]));
+  }
+  damage(p, n = 1) { this._lives[p] = Math.max(0, this._lives[p] - n); }
+  heal(p, n = 1) { this._lives[p] = Math.min(this.maxLife, this._lives[p] + n); }
+  get(p) { return this._lives[p]; }
+  isDead(p) { return this._lives[p] <= 0; }
+  alivePlayers() { return Object.keys(this._lives).filter(p => this._lives[p] > 0); }
+  reset(maxLife, only = null) {
+    this.maxLife = maxLife;
+    for (const p of Object.keys(this._lives)) {
+      this._lives[p] = (!only || only.includes(p)) ? maxLife : 0;
+    }
+  }
+}
+
+class HostController {
+  constructor(onUpdate) {
+    this.onUpdate = onUpdate;
+    this.screen = "title";
+    this.players = [];
+    this.split = false;
+    this.varyLife = false;
+    this.lifeMgr = null;
+    this.roundNum = 1;
+    this.turnIdx = 0;
+    this.deck = null;
+    this.cardCount = 0;
+    this.sawActive = false;
+    this.cuffs = new Set();
+
+    this.phase = null;
+    this.item = null;
+    this.target = null;
+    this.pendingTarget = null;
+    this.firedSelf = false;
+    this.firedShell = 0;
+
+    this.locked = false;
+    this.banner = false;
+    this._bannerTimer = null;
+    this.overlayText = null;
+    this._overlayTimer = null;
+    this.showCounts = false;
+    this._escAt = 0;
+
+    this.roundWinners = [];
+    this.announcedDead = new Set();
+    this.memo = {};
+    this.logLines = [];
+    this.playerNotices = {};
+    this.noticeSeq = 0;
+  }
+
+  log(msg) {
+    this.logLines.push(msg);
+    if (this.logLines.length > 400) this.logLines.splice(0, 100);
+  }
+
+  notice(actor, text) {
+    if (this.split && actor) {
+      this.noticeSeq += 1;
+      this.playerNotices[actor] = { text, seq: this.noticeSeq };
+    } else {
+      this.log(`※ ${text}`);
+    }
+  }
+
+  noticeAll(text) {
+    this.log(`※ ${text}`);
+    for (const p of this.players) {
+      this.noticeSeq += 1;
+      this.playerNotices[p] = { text, seq: this.noticeSeq };
+    }
+  }
+
+  get currentPlayer() {
+    return this.players.length ? this.players[this.turnIdx] : "";
+  }
+
+  get roundLabel() {
+    return this.roundNum > TOTAL_ROUNDS ? "延長戦" : `Round ${this.roundNum} / ${TOTAL_ROUNDS}`;
+  }
+
+  _others() {
+    return this.lifeMgr.alivePlayers().filter(p => p !== this.currentPlayer);
+  }
+
+  statusText() {
+    if (this.phase === "fired") return "[排莢待ち]";
+    if (this.phase === "aimed") return `[狙い：${this.target}]`;
+    if (this.phase === "selected") {
+      return this.item === "gun" ? "[銃を取った]" : `[${ITEM_LABEL[this.item]} 確定待ち]`;
+    }
+    return "";
+  }
+
+  hintText() {
+    if (this.phase === null) return "アイテムを選ぶ（J＝銃）";
+    if (this.phase === "fired") return "T で排莢";
+    if (this.phase === "aimed") return `${this.target} を狙い中　K＝発射　Space/1〜4＝狙い直し　X＝取り消し`;
+    if (this.item === "gun") return "Space＝自分　1〜4＝相手を狙う　X＝取り消し";
+    if (TARGET_ITEMS.includes(this.item) && this._others().length > 1) {
+      return `対象：${this.pendingTarget || "未選択"}（1〜4で選ぶ）　T＝確定　X＝取り消し`;
+    }
+    return "T＝確定　X＝取り消し";
+  }
+
+  memoLines(name) {
+    if (!this.deck || !this.memo[name]) return [];
+    const c = this.deck.consumed;
+    return Object.entries(this.memo[name])
+      .map(([a, lab]) => [Number(a), lab])
+      .sort((a, b) => a[0] - b[0])
+      .map(([a, lab]) => {
+        const rel = a - c + 1;
+        return rel >= 1 ? (rel === 1 ? `次の弾：${lab}` : `${rel}発目：${lab}`) : null;
+      })
+      .filter(Boolean);
+  }
+
+  startGame(players, split, varyLife) {
+    this.players = players;
+    this.split = split;
+    this.varyLife = varyLife;
+    this.lifeMgr = new LifeManager(players);
+    this.roundNum = 1;
+    this.roundWinners = [];
+    this.logLines = [];
+    this.playerNotices = {};
+    this.screen = "game";
+    this._beginRound(null);
+  }
+
+  _beginRound(contestants) {
+    const maxL = this.varyLife ? (Math.floor(Math.random() * 3) + 3) : 5;
+    this.lifeMgr.reset(maxL, contestants);
+    this.cuffs.clear();
+    const n = this.players.length;
+    const pool = contestants || this.players;
+    for (let k = 0; k < n; k++) {
+      const cand = this.players[(this.roundNum - 1 + k) % n];
+      if (pool.includes(cand)) {
+        this.turnIdx = this.players.indexOf(cand);
+        break;
+      }
+    }
+    this.announcedDead = new Set(this.players.filter(p => this.lifeMgr.isDead(p)));
+    this._reset();
+    this.memo = Object.fromEntries(this.players.map(p => [p, {}]));
+    this.locked = false;
+    this.log(`=== ${this.roundLabel} 開始（ライフ ${this.lifeMgr.maxLife}）===`);
+    this._startShellSet();
+  }
+
+  _startShellSet() {
+    const nLive = Math.floor(Math.random() * 4) + 1;
+    const nBlank = Math.floor(Math.random() * 4) + 1;
+    this.deck = new ShellDeck(nLive, nBlank);
+    this.cardCount = Math.floor(Math.random() * 4) + 2;
+    this.sawActive = false;
+    this.memo = Object.fromEntries(this.players.map(p => [p, {}]));
+    this.log(`配布カード：${this.cardCount}枚（全員共通）`);
+    this.locked = false;
+    this._showBanner();
+    this.onUpdate();
+  }
+
+  _startReload() {
+    this.log("弾切れ → 再装填");
+    this.locked = true;
+    this.onUpdate();
+    setTimeout(() => {
+      if (this.screen !== "game") return;
+      this.log("--- 再装填 ---");
+      this._startShellSet();
+    }, 400);
+  }
+
+  _showBanner() {
+    this.banner = true;
+    if (this._bannerTimer) clearTimeout(this._bannerTimer);
+    this._bannerTimer = setTimeout(() => this._dismissBanner(), 3000);
+  }
+
+  _dismissBanner() {
+    if (!this.banner) return;
+    this.banner = false;
+    this.onUpdate();
+  }
+
+  _showOverlay(text) {
+    this.overlayText = text;
+    if (this._overlayTimer) clearTimeout(this._overlayTimer);
+    this._overlayTimer = setTimeout(() => this._hideOverlay(), 3000);
+  }
+
+  _hideOverlay() {
+    if (!this.overlayText) return;
+    this.overlayText = null;
+    this.onUpdate();
+  }
+
+  _reset() {
+    this.phase = null;
+    this.item = null;
+    this.target = null;
+    this.pendingTarget = null;
+    this.firedSelf = false;
+    this.firedShell = 0;
+  }
+
+  nextTurn() {
+    if (this.lifeMgr.alivePlayers().length <= 1) return;
+    const n = this.players.length;
+    for (let i = 0; i < n; i++) {
+      this.turnIdx = (this.turnIdx + 1) % n;
+      const nxt = this.players[this.turnIdx];
+      if (this.lifeMgr.isDead(nxt)) continue;
+      if (this.cuffs.has(nxt)) {
+        this.cuffs.delete(nxt);
+        continue;
+      }
+      break;
+    }
+  }
+
+  _announceDeaths() {
+    for (const p of this.players) {
+      if (this.lifeMgr.isDead(p) && !this.announcedDead.has(p)) {
+        this.announcedDead.add(p);
+        this.log(`💀 ${p} 脱落`);
+      }
+    }
+  }
+
+  _leaders() {
+    const counts = {};
+    for (const w of this.roundWinners) counts[w] = (counts[w] || 0) + 1;
+    const top = Math.max(...Object.values(counts));
+    return this.players.filter(p => (counts[p] || 0) === top);
+  }
+
+  _checkRoundEnd() {
+    this._announceDeaths();
+    const alive = this.lifeMgr.alivePlayers();
+    if (alive.length > 1) return false;
+    const winner = alive.length === 1 ? alive[0] : "なし";
+    this.roundWinners.push(winner);
+    this._reset();
+    this.locked = true;
+    this.log(`${this.roundLabel} 終了　勝者：${winner}`);
+    let contestants = null;
+    if (this.roundNum >= TOTAL_ROUNDS) {
+      const leaders = this._leaders();
+      if (leaders.length === 1) {
+        this.log(`🏆 ゲーム終了！ 勝者：${leaders[0]}`);
+        setTimeout(() => {
+          if (this.screen === "game") {
+            this.screen = "result";
+            stopBGM();
+            this.onUpdate();
+          }
+        }, 2500);
+        return true;
+      }
+      this.log(`同点（${leaders.join("・")}）→ 延長戦`);
+      contestants = leaders;
+    }
+    this.roundNum += 1;
+    setTimeout(() => {
+      if (this.screen === "game") this._beginRound(contestants);
+    }, 1500);
+    return true;
+  }
+
+  scanItem(actor, itemKey) {
+    if (this.screen !== "game" || this.locked || this.banner || this.overlayText) return;
+    if (!ITEM_LABEL[itemKey] || itemKey === "gun") {
+      this.notice(actor, "未対応のバーコードです");
+      this.onUpdate();
+      return;
+    }
+    if (actor !== this.currentPlayer) {
+      this.notice(actor, `いまは ${this.currentPlayer} の番です`);
+      this.onUpdate();
+      return;
+    }
+    if (this.phase !== null) {
+      this.notice(actor, "X で取り消してから選び直してください");
+      this.onUpdate();
+      return;
+    }
+    const others = this._others();
+    if (TARGET_ITEMS.includes(itemKey) && !others.length) return;
+
+    this.item = itemKey;
+    this.phase = "selected";
+    this.pendingTarget = null;
+
+    if (TARGET_ITEMS.includes(itemKey) && others.length > 1) {
+      const names = others.map(p => `${this.players.indexOf(p) + 1}=${p}`).join("  ");
+      this.log(`[${actor}] ${ITEM_LABEL[itemKey]}　対象: ${names}`);
+      this.notice(actor, `${ITEM_LABEL[itemKey]} をスキャン。コントローラーで対象を選択してください`);
+      this.onUpdate();
+      return;
+    }
+
+    this.log(`[${actor}] ${ITEM_LABEL[itemKey]}`);
+    this._confirm(actor);
+  }
+
+  handleInput(data) {
+    if (data.type === "to_title") {
+      this.screen = "title";
+      if (bgmEnabled) startBGM();
+      this.onUpdate();
+      return;
+    }
+    if (this.screen !== "game") return;
+
+    if (data.type === "esc") {
+      const now = performance.now();
+      if (now - this._escAt < 2000) {
+        this.screen = "title";
+        if (bgmEnabled) startBGM();
+        this.onUpdate();
+        return;
+      }
+      this._escAt = now;
+      this.noticeAll("もう一度 Esc を押すとタイトルに戻ります（試合は破棄されます）");
+      this.onUpdate();
+      return;
+    }
+    if (data.type === "toggle_counts") {
+      this.showCounts = !this.showCounts;
+      this.onUpdate();
+      return;
+    }
+    if (this.overlayText) {
+      if (data.type === "confirm") this._hideOverlay();
+      return;
+    }
+    if (this.banner) {
+      if (data.type === "confirm") this._dismissBanner();
+      return;
+    }
+    if (this.locked) return;
+
+    const actor = data.actor !== undefined ? data.actor : this.currentPlayer;
+    if (!actor) return;
+    if (actor !== this.currentPlayer) {
+      this.notice(actor, `いまは ${this.currentPlayer} の番です`);
+      this.onUpdate();
+      return;
+    }
+
+    if (data.type === "scan_item") {
+      this.scanItem(actor, data.item);
+    } else if (data.type === "cancel") {
+      this._cancel(actor);
+    } else if (data.type === "select_item") {
+      this._selectItem(actor, data.item);
+    } else if (data.type === "aim") {
+      this._aim(actor, !!data.selfShot, data.idx ?? 0, data.targetName || null);
+    } else if (data.type === "fire") {
+      this._fire(actor);
+    } else if (data.type === "confirm") {
+      this._confirm(actor);
+    }
+  }
+
+  _cancel(actor) {
+    if (this.phase === "selected" || this.phase === "aimed") {
+      this._reset();
+      this.log(`[${actor}] 取り消し`);
+    } else if (this.phase === "fired") {
+      this.notice(actor, "撃った後は取り消せません。T で排莢してください");
+    }
+    this.onUpdate();
+  }
+
+  _selectItem(actor, item) {
+    if (this.phase !== null) {
+      this.notice(actor, "X で取り消してから選び直してください");
+      this.onUpdate();
+      return;
+    }
+    const others = this._others();
+    if (TARGET_ITEMS.includes(item) && !others.length) return;
+    this.item = item;
+    this.phase = "selected";
+    this.pendingTarget = null;
+    if (item === "gun") {
+      playSE("aim");
+      this.log(`[${actor}] 銃を取った`);
+    } else if (TARGET_ITEMS.includes(item) && others.length > 1) {
+      const names = others.map(p => `${this.players.indexOf(p) + 1}=${p}`).join("  ");
+      this.log(`[${actor}] ${ITEM_LABEL[item]}　対象: ${names}`);
+    } else {
+      this.log(`[${actor}] ${ITEM_LABEL[item]}`);
+    }
+    this.onUpdate();
+  }
+
+  _aim(actor, selfShot, idx, targetName) {
+    if (this.phase !== "selected" && this.phase !== "aimed") return;
+    let target = null;
+    if (targetName && this.players.includes(targetName)) {
+      target = targetName;
+    } else if (selfShot) {
+      target = actor;
+    } else {
+      if (idx >= this.players.length) return;
+      target = this.players[idx];
+      if (target === actor || this.lifeMgr.isDead(target)) return;
+    }
+    if (TARGET_ITEMS.includes(this.item)) {
+      if (target === actor || this.lifeMgr.isDead(target) || this.phase !== "selected") return;
+      this.pendingTarget = target;
+      this.log(`  → ${target}`);
+      this.onUpdate();
+      return;
+    }
+    if (this.item !== "gun" || this.lifeMgr.isDead(target)) return;
+    this.target = target;
+    this.phase = "aimed";
+    playSE("aim");
+    this.log(`  → ${target} を狙う`);
+    this.onUpdate();
+  }
+
+  _fire(actor) {
+    if (this.phase !== "aimed") return;
+    const target = this.target;
+    const shell = this.deck.consume();
+    let damage = 0;
+    if (shell === 1) {
+      damage = this.sawActive ? 2 : 1;
+      this.lifeMgr.damage(target, damage);
+      playSE("live");
+      this.log(`[${actor}→${target}] 実包！ ${damage}ダメージ`);
+    } else {
+      playSE("blank");
+      this.log(`[${actor}] 空包`);
+    }
+    this.sawActive = false;
+    this.phase = "fired";
+    this.firedSelf = (target === actor);
+    this.firedShell = shell;
+    this._checkRoundEnd();
+    this.onUpdate();
+  }
+
+  _eject() {
+    playSE("eject");
+    this.log("排莢");
+    const shotSelf = this.firedSelf;
+    const shell = this.firedShell;
+    this._reset();
+    if (!(shotSelf && shell === 0)) this.nextTurn();
+    if (this.deck.remaining === 0) {
+      this._startReload();
+    } else {
+      this.onUpdate();
+    }
+  }
+
+  _confirm(actor) {
+    if (this.phase === null) return;
+    if (this.phase === "fired") {
+      this._eject();
+      return;
+    }
+    if (this.phase === "aimed") {
+      this.notice(actor, "K で発射します（やめるなら X）");
+      this.onUpdate();
+      return;
+    }
+    const item = this.item;
+    if (item === "gun") {
+      this.notice(actor, "Space か 1〜4 で狙う相手を選んでください");
+      this.onUpdate();
+      return;
+    }
+    const others = this._others();
+    let shellUsed = false;
+
+    if (item === "beer") {
+      const shell = this.deck.consume();
+      playSE("eject");
+      this.log(`[${actor}] ビール：排莢 → ${SHELL[shell]}`);
+      shellUsed = true;
+    } else if (TARGET_ITEMS.includes(item)) {
+      const target = this.pendingTarget || (others.length === 1 ? others[0] : null);
+      if (!target) {
+        this.notice(actor, "コントローラーで対象の番号（1〜4）を押してください");
+        this.onUpdate();
+        return;
+      }
+      if (item === "handcuffs") {
+        if (this.cuffs.has(target)) {
+          this.notice(actor, `${target} はすでに手錠中です`);
+          this.onUpdate();
+          return;
+        }
+        this.cuffs.add(target);
+        this.log(`[${actor}] 手錠：${target} の次の手番をスキップ`);
+      } else {
+        this.log(`[${actor}] アドレナリン：${target} のアイテムを奪取。使うアイテムを選んでください`);
+      }
+    } else if (item === "saw") {
+      if (this.sawActive) {
+        this.notice(actor, "ノコギリはすでに使用中です");
+        this.onUpdate();
+        return;
+      }
+      this.sawActive = true;
+      this.log(`[${actor}] ノコギリ：次の一発は2ダメージ`);
+    } else if (item === "cigarette") {
+      const before = this.lifeMgr.get(actor);
+      this.lifeMgr.heal(actor, 1);
+      const after = this.lifeMgr.get(actor);
+      this.log(`[${actor}] ` + (after > before ? `タバコ：${actor} +1 → ${after}` : `タバコ：${actor} はもう満タン`));
+    } else if (item === "medicine") {
+      if (Math.random() < 0.5) {
+        this.lifeMgr.heal(actor, 2);
+        this.log(`[${actor}] 薬：当たり！ ${actor} +2 → ${this.lifeMgr.get(actor)}`);
+      } else {
+        this.lifeMgr.damage(actor, 1);
+        this.log(`[${actor}] 薬：ハズレ… ${actor} -1 → ${this.lifeMgr.get(actor)}`);
+      }
+    } else if (item === "inverter") {
+      this.deck.invertTop();
+      this.log(`[${actor}] インバータ：反転`);
+    } else if (item === "magnifier") {
+      this.log(`[${actor}] 虫眼鏡`);
+      this._reveal(actor, this.deck.consumed, SHELL[this.deck.peek()]);
+    } else if (item === "phone") {
+      this.log(`[${actor}] 使い捨て携帯`);
+      const n = Math.floor(Math.random() * this.deck.remaining) + 1;
+      this._reveal(actor, this.deck.consumed + n - 1, SHELL[this.deck.peekAt(n)]);
+    }
+
+    this._reset();
+    if (this._checkRoundEnd()) {
+      this.onUpdate();
+      return;
+    }
+    if (this.lifeMgr.isDead(actor)) {
+      this.sawActive = false;
+      this.nextTurn();
+    }
+    if (shellUsed && this.deck.remaining === 0) {
+      this._startReload();
+      return;
+    }
+    this.onUpdate();
+  }
+
+  _reveal(actor, absIdx, label) {
+    const rel = absIdx - this.deck.consumed + 1;
+    const text = rel === 1 ? `次の弾：${label}` : `${rel}発目：${label}`;
+    if (this.split || clientConns.some(c => c.open)) {
+      this.memo[actor][absIdx] = label;
+      this.notice(actor, `覗いた結果 → ${text}`);
+    } else {
+      this._showOverlay(text);
+    }
+  }
+
+  getState() {
+    if (this.screen !== "game" || !this.lifeMgr || !this.deck) {
+      return { screen: this.screen, players: this.players, roundWinners: this.roundWinners };
+    }
+    return {
+      screen: "game",
+      players: this.players,
+      split: this.split,
+      maxLife: this.lifeMgr.maxLife,
+      lives: Object.fromEntries(this.players.map(p => [p, this.lifeMgr.get(p)])),
+      roundLabel: this.roundLabel,
+      currentPlayer: this.currentPlayer,
+      sawActive: this.sawActive,
+      cuffs: Array.from(this.cuffs),
+      phase: this.phase,
+      item: this.item,
+      target: this.target,
+      pendingTarget: this.pendingTarget,
+      statusText: this.statusText(),
+      hintText: this.hintText(),
+      showCounts: this.showCounts,
+      liveCount: this.deck.liveCount,
+      blankCount: this.deck.blankCount,
+      nLiveInit: this.deck.nLive,
+      nBlankInit: this.deck.nBlank,
+      banner: this.banner,
+      overlayText: this.overlayText,
+      logLines: this.logLines,
+      memos: Object.fromEntries(this.players.map(p => [p, this.memoLines(p)])),
+      playerNotices: this.playerNotices,
+      roundWinners: this.roundWinners
+    };
+  }
+}
+
+// ── 通信・状態管理 ──
+const params = new URLSearchParams(location.search);
+let role = params.get("role") || "";
+let roomId = params.get("room") || localStorage.getItem("bsr_room") || "";
+let myName = localStorage.getItem("bsr_player") || "";
+
+let peer = null;
+let ctrl = null;
+let clientConns = [];
+let hostConn = null;
+let latestState = { screen: "title", players: [] };
+
+let titleN = 2;
+let titleNames = ["Player 1", "Player 2", "Player 3", "Player 4"];
+let titleSplit = false;
+let titleVary = false;
+let titleErr = "";
+let bgmEnabled = true;
+let showQrModal = false;
+
+function startBGM() {
+  bgmAudio.play().catch(() => {});
+}
+function stopBGM() {
+  bgmAudio.pause();
+  bgmAudio.currentTime = 0;
+}
+
+function broadcast() {
+  if (!ctrl) return;
+  const st = ctrl.getState();
+  latestState = st;
+  render(st);
+  for (const c of clientConns) {
+    if (c.open) c.send(st);
+  }
+}
+
+function initHost() {
+  role = "host";
+  const id = "BSR-" + Math.random().toString(36).substring(2, 6).toUpperCase();
+  peer = new Peer(id);
+  ctrl = new HostController(broadcast);
+  latestState = ctrl.getState();
+
+  peer.on("open", (openedId) => {
+    roomId = openedId;
+    render(latestState);
+  });
+
+  peer.on("connection", (conn) => {
+    clientConns.push(conn);
+    conn.on("open", () => {
+      if (ctrl) ctrl.split = true;
+      titleSplit = true;
+      conn.send(ctrl.getState());
+      render(latestState);
+    });
+    conn.on("close", () => {
+      clientConns = clientConns.filter(c => c !== conn);
+      render(latestState);
+    });
+    conn.on("data", (msg) => {
+      ctrl.handleInput(msg);
+    });
+  });
+
+  startGamepadLoop();
+  render(latestState);
+}
+
+function joinAsPlayer(rId) {
+  role = "player";
+  roomId = rId.trim().toUpperCase();
+  localStorage.setItem("bsr_room", roomId);
+  peer = new Peer();
+  peer.on("open", () => {
+    hostConn = peer.connect(roomId);
+    hostConn.on("open", () => render(latestState));
+    hostConn.on("data", (st) => {
+      latestState = st;
+      render(st);
+    });
+  });
+  render(latestState);
+}
+
+function sendInput(payload) {
+  if (role === "host" && ctrl) {
+    ctrl.handleInput(payload);
+  } else if (role === "player" && hostConn && hostConn.open) {
+    hostConn.send({ ...payload, actor: myName });
+  }
+}
+
+function drawQR(elementId, url, size = 144) {
+  const el = document.getElementById(elementId);
+  if (!el || !url || typeof QRCode === "undefined") return;
+  el.innerHTML = "";
+  new QRCode(el, {
+    text: url,
+    width: size,
+    height: size,
+    colorDark: "#000000",
+    colorLight: "#ffffff",
+    correctLevel: QRCode.CorrectLevel.M
+  });
+}
+
+// ── 1次元バーコード読取（スマホ側） ──
+let camStream = null;
+let camTimer = null;
+let zxingReader = null;
+const barcodeDetector = ("BarcodeDetector" in window)
+  ? new BarcodeDetector({ formats: ["code_128", "code_39", "ean_13", "ean_8", "upc_a", "upc_e", "codabar", "itf"] })
+  : null;
+let lastCode = "";
+let lastCodeAt = 0;
+
+function parseBarcode(raw) {
+  const txt = (raw || "").trim().toUpperCase();
+  const m = txt.match(/^(?:BSR[-:])?(?:ITEM[-:])?(SAW|MAGNIFIER|CIGARETTE|HANDCUFFS|BEER|MEDICINE|ADRENALINE|INVERTER|PHONE)$/);
+  return m ? m[1].toLowerCase() : null;
+}
+
+function onBarcodeDetected(raw) {
+  const now = Date.now();
+  if (raw === lastCode && now - lastCodeAt < 1800) return;
+  lastCode = raw;
+  lastCodeAt = now;
+  const itemKey = parseBarcode(raw);
+  if (!itemKey) {
+    const nEl = document.getElementById("pvNotice");
+    if (nEl) nEl.textContent = `未対応バーコード: ${raw}`;
+    return;
+  }
+  sendInput({ type: "scan_item", item: itemKey });
+}
+
+async function toggleCamera() {
+  if (camStream) {
+    stopCamera();
+    render(latestState);
+    return;
+  }
+  try {
+    camStream = await navigator.mediaDevices.getUserMedia({
+      video: { facingMode: { ideal: "environment" }, width: { ideal: 1280 }, height: { ideal: 720 } },
+      audio: false
+    });
+    render(latestState);
+    const video = document.getElementById("camVideo");
+    if (!video) return;
+    video.srcObject = camStream;
+    await video.play();
+
+    if (!barcodeDetector && window.ZXing) {
+      zxingReader = new ZXing.BrowserMultiFormatReader();
+      zxingReader.decodeFromVideoElementContinuously(video, (res) => {
+        if (res && res.getText) onBarcodeDetected(res.getText());
+      });
+      return;
+    }
+
+    camTimer = setInterval(async () => {
+      if (!camStream || !video.videoWidth) return;
+      try {
+        const codes = await barcodeDetector.detect(video);
+        if (codes && codes.length > 0 && codes[0].rawValue) {
+          onBarcodeDetected(codes[0].rawValue);
+        }
+      } catch (_) {}
+    }, 200);
+  } catch (err) {
+    alert("カメラを起動できませんでした: " + err.message);
+  }
+}
+
+function stopCamera() {
+  if (camTimer) { clearInterval(camTimer); camTimer = null; }
+  if (zxingReader) { try { zxingReader.reset(); } catch (_) {} zxingReader = null; }
+  if (camStream) { camStream.getTracks().forEach(t => t.stop()); camStream = null; }
+}
+
+// ── PCホスト側：Gamepad API で銃・ターゲット操作 ──
+let prevButtons = [];
+function startGamepadLoop() {
+  function poll() {
+    if (role === "host" && ctrl && ctrl.screen === "game") {
+      const gps = navigator.getGamepads ? navigator.getGamepads() : [];
+      const gp = Array.from(gps).find(g => g !== null && g !== undefined);
+      if (gp) {
+        const pressed = gp.buttons.map(b => !!(b && b.pressed));
+        const just = (idx) => pressed[idx] && !prevButtons[idx];
+        if (just(0)) sendInput({ type: "select_item", item: "gun" });
+        if (just(1)) sendInput({ type: "cancel" });
+        if (just(2)) sendInput({ type: "fire" });
+        if (just(3)) sendInput({ type: "confirm" });
+        if (just(14) || just(15)) {
+          const alive = ctrl.lifeMgr.alivePlayers();
+          if (alive.length) {
+            if (ctrl.item === "gun") {
+              let idx = alive.indexOf(ctrl.target);
+              idx = idx === -1 ? 0 : (idx + (just(15) ? 1 : -1) + alive.length) % alive.length;
+              sendInput({ type: "aim", targetName: alive[idx] });
+            } else if (TARGET_ITEMS.includes(ctrl.item)) {
+              const others = alive.filter(p => p !== ctrl.currentPlayer);
+              if (others.length) {
+                let idx = others.indexOf(ctrl.pendingTarget);
+                idx = idx === -1 ? 0 : (idx + (just(15) ? 1 : -1) + others.length) % others.length;
+                sendInput({ type: "aim", targetName: others[idx] });
+              }
+            }
+          }
+        }
+        prevButtons = pressed;
+      }
+    }
+    requestAnimationFrame(poll);
+  }
+  requestAnimationFrame(poll);
+}
+
+// ── 描画 ──
+function render(s) {
+  const app = document.getElementById("app");
+  const joinUrl = roomId ? `${location.origin}${location.pathname}?role=player&room=${roomId}` : "";
+
+  // 1. スマホ（プレイヤー画面：縦画面・横画面対応、巨大純白残機、Targetはコントローラー側で操作）
+  if (role === "player") {
+    if (s.screen !== "game") {
+      app.innerHTML = `
+        <div class="title-screen">
+          <div class="title-box">
+            <div class="title-main">BUCKSHOT ROULETTE</div>
+            <div class="title-sub">ルーム：${roomId}</div>
+            <div class="disclaimer" style="text-align:center;">ホストのゲーム開始を待っています...</div>
+            <div style="text-align:center;">
+              <button onclick="stopCamera();localStorage.removeItem('bsr_room');location.href=location.pathname;">ルーム変更</button>
+            </div>
+          </div>
+        </div>`;
+      return;
+    }
+
+    if (!myName || !s.players.includes(myName)) {
+      const btns = s.players.map(p =>
+        `<button class="primary" style="width:100%;margin:4px 0;padding:10px;" onclick="myName='${p}';localStorage.setItem('bsr_player','${p}');render(latestState);">${p}</button>`
+      ).join("");
+      app.innerHTML = `
+        <div class="title-screen">
+          <div class="title-box">
+            <div class="field-label" style="text-align:center;">プレイヤー選択</div>
+            ${btns}
+          </div>
+        </div>`;
+      return;
+    }
+
+    const idx = s.players.indexOf(myName);
+    const myLife = s.lives[myName] || 0;
+    const dead = myLife <= 0;
+    const isMyTurn = s.currentPlayer === myName && !dead;
+
+    const turnBannerHtml = dead
+      ? `<div class="pv-turn-banner inactive">脱落（観戦中）</div>`
+      : isMyTurn
+        ? `<div class="pv-turn-banner">▶ YOUR TURN</div>`
+        : `<div class="pv-turn-banner inactive">${s.currentPlayer} の番</div>`;
+
+    let giantBoltsHtml = "";
+    for (let j = 0; j < s.maxLife; j++) {
+      const cls = dead
+        ? "pv-giant-bolt-svg dead"
+        : (j < myLife ? "pv-giant-bolt-svg on" : "pv-giant-bolt-svg off");
+      giantBoltsHtml += boltSvg(cls);
+    }
+
+    const othersHtml = s.players.map((p, i) => {
+      const l = s.lives[p];
+      const d = l <= 0;
+      const cur = p === s.currentPlayer && !d;
+      const cls = d ? "dead" : cur ? "cur" : "";
+      const mark = d ? "脱落" : `⚡×${l}`;
+      return `<div class="pv-other-chip ${cls}">${i + 1} ${p}: ${mark}</div>`;
+    }).join("");
+
+    const memos = (s.memos && s.memos[myName]) || [];
+    const secretHtml = memos.length
+      ? memos.map(m => `<div>${m}</div>`).join("")
+      : `<span style="color:var(--dim);font-weight:normal;">（覗いた情報はありません）</span>`;
+
+    const noticeObj = s.playerNotices && s.playerNotices[myName];
+    const noticeText = noticeObj ? noticeObj.text : (isMyTurn ? s.hintText : "");
+
+    app.innerHTML = `
+      <div class="mobile-wrap">
+        <div class="pv-left-col">
+          <div class="pv-top-bar">
+            <div class="pv-player-id">${idx + 1}｜${myName}</div>
+            <button style="padding:3px 8px;font-size:0.75rem;" onclick="localStorage.removeItem('bsr_player');myName='';render(latestState);">切替</button>
+          </div>
+
+          <div class="pv-lives-giant-container">
+            <div class="pv-lives-label">LIVES</div>
+            <div class="pv-giant-bolts">${giantBoltsHtml}</div>
+          </div>
+
+          ${turnBannerHtml}
+          <div id="pvNotice" class="pv-notice" style="${noticeText ? "" : "visibility:hidden;"}">${noticeText || "　"}</div>
+        </div>
+
+        <div class="pv-right-col">
+          <div class="pv-others-summary">${othersHtml}</div>
+
+          <div class="secret-frame">
+            <div class="secret-legend"> あなただけが見える情報 </div>
+            <div class="secret-content">${secretHtml}</div>
+          </div>
+
+          <div class="scan-bar">
+            <div style="display:flex;justify-content:space-between;align-items:center;">
+              <span style="font-size:0.85rem;font-weight:bold;color:var(--hi);">バーコード読取</span>
+              <button class="primary" style="padding:4px 10px;font-size:0.82rem;" onclick="toggleCamera()">${camStream ? "停止" : "カメラ起動"}</button>
+            </div>
+            <div class="cam-wrap" style="${camStream ? "" : "display:none;"}">
+              <video id="camVideo" playsinline muted></video>
+              <div class="scan-guide"></div>
+            </div>
+          </div>
+
+          <div class="pv-guide">${KEY_GUIDE}</div>
+        </div>
+      </div>`;
+
+    if (camStream) {
+      const video = document.getElementById("camVideo");
+      if (video && video.srcObject !== camStream) {
+        video.srcObject = camStream;
+        video.play().catch(() => {});
+      }
+    }
+    return;
+  }
+
+  // 2. PCホスト：タイトル画面
+  if (s.screen === "title") {
+    let inputsHtml = "";
+    for (let i = 0; i < titleN; i++) {
+      inputsHtml += `
+        <div class="player-input-row">
+          <span>P${i + 1}:</span>
+          <input type="text" id="inp_p${i}" value="${titleNames[i]}" oninput="titleNames[${i}]=this.value">
+        </div>`;
+    }
+    const nBtnsHtml = [2, 3, 4].map(n =>
+      `<button class="opt-btn ${titleN === n ? "active" : ""}" onclick="titleN=${n};render(latestState);">${n}</button>`
+    ).join("");
+
+    const activeConnCount = clientConns.filter(c => c.open).length;
+
+    app.innerHTML = `
+      <div class="title-screen">
+        <div class="title-box">
+          <div class="title-main">BUCKSHOT ROULETTE</div>
+          <div class="title-sub">補助ツール</div>
+
+          <div class="sec-title">免責事項</div>
+          <div class="disclaimer">
+            このツールはリアルゲームの進行補助用です。<br>
+            ゲームの結果について一切の責任を負いません。<br>
+            使用することで同意したものとみなします。
+          </div>
+
+          <div class="field-label">プレイヤー登録（2〜4人）</div>
+          ${inputsHtml}
+
+          <div class="opt-row">
+            <span class="opt-lbl">人数：</span>
+            ${nBtnsHtml}
+          </div>
+
+          <div class="opt-row">
+            <span class="opt-lbl">表示：</span>
+            <button class="opt-btn ${!titleSplit ? "active" : ""}" onclick="titleSplit=false;render(latestState);">1画面（みんなで見る）</button>
+            <button class="opt-btn ${titleSplit ? "active" : ""}" onclick="titleSplit=true;render(latestState);">プレイヤー別ウィンドウ</button>
+          </div>
+
+          <label class="chk-row">
+            <input type="checkbox" ${titleVary ? "checked" : ""} onchange="titleVary=this.checked">
+            <span>ラウンドごとにライフを変える（3〜5）</span>
+          </label>
+
+          <div class="opt-row">
+            <span class="opt-lbl">BGM：</span>
+            <button class="opt-btn" style="font-weight:bold;${bgmEnabled ? "background:var(--btn-hi);" : "color:var(--dim);"}"
+              onclick="bgmEnabled=!bgmEnabled; bgmEnabled?startBGM():stopBGM(); render(latestState);">
+              ${bgmEnabled ? "ON " : "OFF"}
+            </button>
+          </div>
+
+          <div class="err-msg">${titleErr}</div>
+          <div class="start-wrap">
+            <button class="primary" style="padding:8px 20px;font-size:1.15rem;" onclick="startFromTitle()">ゲーム開始</button>
+          </div>
+        </div>
+
+        <div class="qr-corner-card">
+          <div class="qr-corner-title">スマホ参加 QR</div>
+          <div class="qr-box-inner" id="titleQrBox"></div>
+          <div class="qr-room-id">${roomId || "発行中..."}</div>
+          <div class="qr-status">接続中：${activeConnCount} 台</div>
+          ${joinUrl ? `<button class="qr-copy-btn" onclick="navigator.clipboard&&navigator.clipboard.writeText('${joinUrl}')">URLコピー</button>` : ""}
+        </div>
+      </div>`;
+
+    if (joinUrl) drawQR("titleQrBox", joinUrl, 136);
+    return;
+  }
+
+  // 3. PCホスト：RESULT 画面
+  if (s.screen === "result") {
+    const counts = {};
+    for (const w of s.roundWinners) counts[w] = (counts[w] || 0) + 1;
+    const top = s.players.reduce((a, b) => (counts[a] || 0) >= (counts[b] || 0) ? a : b, s.players[0]);
+    const rowsHtml = s.roundWinners.map((w, i) => {
+      const label = i < TOTAL_ROUNDS ? `Round ${i + 1}` : "延長戦";
+      return `<div class="result-row">${label}　${w}</div>`;
+    }).join("");
+
+    app.innerHTML = `
+      <div class="result-screen">
+        <div class="result-box">
+          <div class="result-title">RESULT</div>
+          ${rowsHtml}
+          <div class="result-divider"></div>
+          <div class="result-champ">🏆  ${top}  （${counts[top] || 0}勝）</div>
+          <button style="padding:6px 16px;font-weight:bold;" onclick="sendInput({type:'to_title'})">タイトルへ</button>
+        </div>
+      </div>`;
+    return;
+  }
+
+  // 4. PCホスト：メイン盤面
+  const leftSlotsHtml = s.players.map((p, i) => {
+    const life = s.lives[p];
+    const dead = life <= 0;
+    const aimed = (s.phase === "aimed" || s.phase === "fired") && s.target === p;
+    const cur = p === s.currentPlayer && !dead;
+    const cls = dead ? "dead" : aimed ? "aimed" : cur ? "cur" : "";
+    let boltsHtml = "";
+    for (let j = 0; j < s.maxLife; j++) {
+      boltsHtml += boltSvg(`bolt-svg ${j < life ? "on" : "off"}`);
+    }
+    return `
+      <div class="p-slot ${cls}">
+        <div class="p-slot-name">${i + 1}｜${p}</div>
+        <div class="p-slot-bolts">${boltsHtml}</div>
+      </div>`;
+  }).join("");
+
+  const flags = [];
+  if (s.sawActive) flags.push("[ノコギリ]");
+  const cuffed = (s.cuffs || []).filter(p => s.lives[p] > 0);
+  if (cuffed.length) flags.push(`[手錠:${cuffed.join("・")}]`);
+  if (s.statusText) flags.push(s.statusText);
+
+  const bannerHtml = s.banner ? `
+    <div class="reload-banner" onclick="sendInput({type:'confirm'})">
+      <div class="rb-sub">装  填</div>
+      <div class="rb-main">実包 ${s.nLiveInit}　空包 ${s.nBlankInit}　計 ${s.nLiveInit + s.nBlankInit}</div>
+      <div class="rb-hint">T で閉じる</div>
+    </div>` : "";
+
+  const overlayHtml = s.overlayText ? `
+    <div class="center-overlay" onclick="sendInput({type:'confirm'})">${s.overlayText}</div>` : "";
+
+  const activeConnCount = clientConns.filter(c => c.open).length;
+  const qrModalHtml = showQrModal ? `
+    <div class="qr-modal-backdrop" onclick="showQrModal=false;render(latestState);">
+      <div class="qr-modal" onclick="event.stopPropagation()">
+        <div class="qr-corner-title" style="font-size:1rem;">スマホ参加 QR</div>
+        <div class="qr-box-inner" id="modalQrBox"></div>
+        <div class="qr-room-id" style="font-size:1rem;margin-top:8px;">${roomId}（接続: ${activeConnCount}台）</div>
+        <div style="margin-top:10px;">
+          <button onclick="showQrModal=false;render(latestState);">閉じる</button>
+        </div>
+      </div>
+    </div>` : "";
+
+  app.innerHTML = `
+    <div class="board-wrap">
+      ${bannerHtml}
+      ${overlayHtml}
+      ${qrModalHtml}
+      <div class="board-left">
+        ${leftSlotsHtml}
+      </div>
+      <div class="board-right">
+        <div class="br-top">
+          <span class="br-round">${s.roundLabel}</span>
+          <span class="br-turn">▶ ${s.currentPlayer}</span>
+        </div>
+        <div class="br-counts">${s.showCounts ? `残り　実包 ${s.liveCount}　空包 ${s.blankCount}` : ""}</div>
+        <div class="br-flags">${flags.join("　")}</div>
+        <div class="br-hint">${s.currentPlayer}：${s.hintText}</div>
+
+        <div class="log-panel">
+          <div class="log-header">
+            <span>ログ</span>
+            <button style="padding:1px 7px;font-size:0.75rem;color:var(--dim);" onclick="showQrModal=true;render(latestState);">QR (${activeConnCount}台)</button>
+          </div>
+          <div class="log-body" id="logBody">${s.logLines.map(l => `<div>${l}</div>`).join("")}</div>
+        </div>
+
+        <div class="key-guide">${KEY_GUIDE}</div>
+      </div>
+    </div>`;
+
+  if (showQrModal && joinUrl) {
+    drawQR("modalQrBox", joinUrl, 190);
+  }
+
+  const lb = document.getElementById("logBody");
+  if (lb) lb.scrollTop = lb.scrollHeight;
+}
+
+function startFromTitle() {
+  const names = [];
+  for (let i = 0; i < titleN; i++) {
+    const val = (document.getElementById("inp_p" + i)?.value || "").trim() || `Player ${i + 1}`;
+    names.push(val);
+  }
+  if (new Set(names).size !== names.length) {
+    titleErr = "名前が重複しています。別の名前にしてください";
+    render(latestState);
+    return;
+  }
+  titleErr = "";
+  if (bgmEnabled) startBGM();
+  ctrl.startGame(names, titleSplit, titleVary);
+}
+
+// ── PCホストのキーボード割り当て ──
+const ITEM_KEYS = {
+  j: "gun", q: "saw", w: "magnifier", e: "cigarette",
+  r: "handcuffs", a: "beer", s: "medicine", d: "adrenaline",
+  f: "inverter", z: "phone"
+};
+const AIM_KEYS = { "1": 0, "2": 1, "3": 2, "4": 3 };
+
+document.addEventListener("keydown", (e) => {
+  if (role !== "host" || e.target.tagName === "INPUT") return;
+  const k = e.key.toLowerCase();
+
+  if (k === "f11") {
+    e.preventDefault();
+    if (!document.fullscreenElement) document.documentElement.requestFullscreen().catch(() => {});
+    else document.exitFullscreen().catch(() => {});
+    return;
+  }
+
+  if (showQrModal && k === "escape") {
+    showQrModal = false;
+    render(latestState);
+    return;
+  }
+
+  if (!ctrl || ctrl.screen !== "game") {
+    if (ctrl && ctrl.screen === "result" && k === "escape") {
+      sendInput({ type: "to_title" });
+    }
+    return;
+  }
+
+  const actor = ctrl.currentPlayer;
+
+  if (k === "escape") {
+    sendInput({ type: "esc" });
+  } else if (k === "n") {
+    sendInput({ type: "toggle_counts" });
+  } else if (k === "x" || k === "backspace") {
+    e.preventDefault();
+    sendInput({ type: "cancel", actor });
+  } else if (ITEM_KEYS[k]) {
+    sendInput({ type: "select_item", item: ITEM_KEYS[k], actor });
+  } else if (e.code === "Space") {
+    e.preventDefault();
+    sendInput({ type: "aim", selfShot: true, actor });
+  } else if (AIM_KEYS[k] !== undefined) {
+    sendInput({ type: "aim", selfShot: false, idx: AIM_KEYS[k], actor });
+  } else if (k === "k") {
+    sendInput({ type: "fire", actor });
+  } else if (k === "t" || k === "enter") {
+    e.preventDefault();
+    sendInput({ type: "confirm", actor });
+  }
+});
+
+if (role === "player" && roomId) {
+  joinAsPlayer(roomId);
+} else {
+  initHost();
+}
+</script>
+</body>
+</html>

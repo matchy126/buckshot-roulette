@@ -1,0 +1,57 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<title>Buckshot Roulette アイテムカード（バーコード）</title>
+<script src="https://cdn.jsdelivr.net/npm/jsbarcode@3.11.6/dist/JsBarcode.all.min.js"></script>
+<style>
+  body { font-family: "Yu Gothic UI", "Meiryo", sans-serif; background:#101010; color:#cccccc; margin:20px; }
+  .grid { display:grid; grid-template-columns: repeat(3, 1fr); gap:14px; max-width:920px; margin:0 auto; }
+  .card-sheet { background:#ffffff; color:#080808; border:2px solid #222222; padding:16px 10px; text-align:center; }
+  .item-name { font-size:1.25rem; font-weight:bold; margin-bottom:8px; }
+  .card-sheet svg { width:100%; max-width:230px; height:84px; }
+  @media print {
+    body { background:#ffffff; margin:0; }
+    .no-print { display:none; }
+    .grid { gap:10px; max-width:100%; }
+  }
+</style>
+</head>
+<body>
+  <div class="no-print" style="text-align:center;margin-bottom:16px;">
+    <button onclick="window.print()" style="background:#cccccc;color:#080808;border:1px solid #222222;padding:10px 20px;font-size:1rem;font-weight:bold;cursor:pointer;">印刷 / PDF保存</button>
+  </div>
+  <div class="grid" id="grid"></div>
+
+<script>
+const ITEMS = [
+  ["BSR-SAW", "ノコギリ"],
+  ["BSR-MAGNIFIER", "虫眼鏡"],
+  ["BSR-CIGARETTE", "タバコ"],
+  ["BSR-HANDCUFFS", "手錠"],
+  ["BSR-BEER", "ビール"],
+  ["BSR-MEDICINE", "期限切れの薬"],
+  ["BSR-ADRENALINE", "アドレナリン"],
+  ["BSR-INVERTER", "インバータ"],
+  ["BSR-PHONE", "使い捨て携帯"]
+];
+
+const grid = document.getElementById("grid");
+ITEMS.forEach(([code, name], i) => {
+  const div = document.createElement("div");
+  div.className = "card-sheet";
+  div.innerHTML = `<div class="item-name">${name}</div><svg id="bc-${i}"></svg>`;
+  grid.appendChild(div);
+  JsBarcode(`#bc-${i}`, code, {
+    format: "CODE128",
+    lineColor: "#000000",
+    width: 2,
+    height: 58,
+    displayValue: true,
+    fontSize: 13,
+    margin: 4
+  });
+});
+</script>
+</body>
+</html>
